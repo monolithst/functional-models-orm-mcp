@@ -5,60 +5,69 @@ import {
   DataDescription,
   DatastoreAdapter,
 } from 'functional-models'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
+import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { v4 as uuidv4 } from 'uuid'
 import axios from 'axios'
 import { createOAuth2Manager } from './oauth2'
-import { McpToolMeta, DatastoreProviderConfig, ModelOperation } from './types'
-import { generateMcpToolForModelOperation } from './libs'
+import {
+  McpToolMeta,
+  DatastoreProviderConfig,
+  ModelOperation,
+  HttpConnection,
+  CliConnection,
+} from './types'
+import {
+  defaultModelTypeGetter,
+  generateMcpToolForModelOperation,
+} from './libs'
 
-const createTransport = (
-  connection: { type: 'http' | 'sse'; url: string },
+const createTransport = async (
+  connection: HttpConnection | CliConnection,
   auth?: { accessToken?: string; apiKey?: string }
-): StreamableHTTPClientTransport | SSEClientTransport => {
+): Promise<Transport> => {
   if (connection.type === 'http') {
-    return new StreamableHTTPClientTransport(new URL(connection.url), {
-      ...(auth?.accessToken
-        ? {
-            requestInit: {
-              headers: { Authorization: `Bearer ${auth.accessToken}` },
-            },
-          }
-        : {}),
-      ...(auth?.apiKey
-        ? { requestInit: { headers: { 'x-api-key': auth.apiKey } } }
-        : {}),
+    return Promise.resolve(
+      new StreamableHTTPClientTransport(new URL(connection.url), {
+        ...(auth?.accessToken
+          ? {
+              requestInit: {
+                headers: { Authorization: `Bearer ${auth.accessToken}` },
+              },
+            }
+          : {}),
+        ...(auth?.apiKey
+          ? { requestInit: { headers: { 'x-api-key': auth.apiKey } } }
+          : {}),
+      })
+    )
+  }
+  if (connection.type === 'cli') {
+    // eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
+    const module = await import('@modelcontextprotocol/sdk/client/stdio.js')
+    return new module.StdioClientTransport({
+      command: connection.path,
+      args: connection.args,
+      env: connection.env,
+      cwd: connection.cwd,
     })
   }
-  if (connection.type === 'sse') {
-    return new SSEClientTransport(new URL(connection.url), {
-      ...(auth?.accessToken
-        ? {
-            requestInit: {
-              headers: { Authorization: `Bearer ${auth.accessToken}` },
-            },
-          }
-        : {}),
-      ...(auth?.apiKey
-        ? { requestInit: { headers: { 'x-api-key': auth.apiKey } } }
-        : {}),
-    })
-  }
+  // @ts-ignore
   throw new Error(`Unsupported connection type: ${connection.type}`)
 }
 
 const datastoreProvider = (
   config: DatastoreProviderConfig
 ): DatastoreAdapter => {
+  const modelTypeGetter = config.modelTypeGetter || defaultModelTypeGetter
   // eslint-disable-next-line functional/no-let
   let mcpClient: Client | undefined = undefined
   // eslint-disable-next-line functional/no-let
-  let transport:
-    | StreamableHTTPClientTransport
-    | SSEClientTransport
-    | undefined = undefined
+  let transport: Transport | undefined = undefined
   // eslint-disable-next-line functional/no-let
   let lastAccessToken: string | undefined = undefined
 
@@ -75,9 +84,10 @@ const datastoreProvider = (
     const clientVersion = config.version || '1.0.0'
     if (directOauthToken) {
       if (!mcpClient) {
-        transport = createTransport(config.connection, {
+        transport = await createTransport(config.connection, {
           accessToken: directOauthToken,
         })
+        // eslint-disable-next-line require-atomic-updates
         mcpClient = new Client({ name: clientName, version: clientVersion })
         await mcpClient.connect(transport)
       }
@@ -92,7 +102,7 @@ const datastoreProvider = (
           mcpClient = undefined
           transport = undefined
         }
-        transport = createTransport(config.connection, { accessToken })
+        transport = await createTransport(config.connection, { accessToken })
         // eslint-disable-next-line require-atomic-updates
         mcpClient = new Client({ name: clientName, version: clientVersion })
         await mcpClient.connect(transport)
@@ -102,11 +112,12 @@ const datastoreProvider = (
       return
     }
     if (!mcpClient) {
-      transport = createTransport(config.connection, {
+      transport = await createTransport(config.connection, {
         ...(config.credentials?.apiKey
           ? { apiKey: config.credentials.apiKey }
           : {}),
       })
+      // eslint-disable-next-line require-atomic-updates
       mcpClient = new Client({ name: clientName, version: clientVersion })
       await mcpClient.connect(transport)
     }
@@ -149,7 +160,10 @@ const datastoreProvider = (
       ModelOperation.save
     )
     const input = await instance.toObj()
-    return executeTool(tool, input)
+    return executeTool(tool, {
+      modelType: modelTypeGetter(model as any),
+      instance: input,
+    })
   }
 
   // BULK INSERT
@@ -161,7 +175,10 @@ const datastoreProvider = (
       model as any,
       ModelOperation.bulkInsert
     )
-    const input = { items: await Promise.all(instances.map(i => i.toObj())) }
+    const input = {
+      modelType: modelTypeGetter(model as any),
+      items: await Promise.all(instances.map(i => i.toObj())),
+    }
     await executeTool(tool, input)
     return
   }
@@ -172,7 +189,7 @@ const datastoreProvider = (
       model as any,
       ModelOperation.retrieve
     )
-    return executeTool(tool, { id })
+    return executeTool(tool, { id, modelType: modelTypeGetter(model as any) })
   }
 
   // DELETE (single)
@@ -184,7 +201,7 @@ const datastoreProvider = (
       model as any,
       ModelOperation.delete
     )
-    await executeTool(tool, { id })
+    await executeTool(tool, { id, modelType: modelTypeGetter(model as any) })
     return
   }
 
@@ -197,7 +214,10 @@ const datastoreProvider = (
       model as any,
       ModelOperation.search
     )
-    return executeTool(tool, ormQuery)
+    return executeTool(tool, {
+      modelType: modelTypeGetter(model as any),
+      search: ormQuery,
+    })
   }
 
   // BULK DELETE
@@ -209,7 +229,7 @@ const datastoreProvider = (
       model as any,
       ModelOperation.bulkDelete
     )
-    await executeTool(tool, { ids })
+    await executeTool(tool, { ids, modelType: modelTypeGetter(model as any) })
     return
   }
 
