@@ -5,8 +5,11 @@ import {
   DataDescription,
   DatastoreAdapter,
 } from 'functional-models'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+// eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
 import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { v4 as uuidv4 } from 'uuid'
 import axios from 'axios'
@@ -44,6 +47,7 @@ const createTransport = async (
     )
   }
   if (connection.type === 'cli') {
+    // eslint-disable-next-line import/no-unresolved -- MCP SDK subpath exports
     const module = await import('@modelcontextprotocol/sdk/client/stdio.js')
     return new module.StdioClientTransport({
       command: connection.path,
@@ -83,6 +87,7 @@ const datastoreProvider = (
         transport = await createTransport(config.connection, {
           accessToken: directOauthToken,
         })
+        // eslint-disable-next-line require-atomic-updates
         mcpClient = new Client({ name: clientName, version: clientVersion })
         await mcpClient.connect(transport)
       }
@@ -112,6 +117,7 @@ const datastoreProvider = (
           ? { apiKey: config.credentials.apiKey }
           : {}),
       })
+      // eslint-disable-next-line require-atomic-updates
       mcpClient = new Client({ name: clientName, version: clientVersion })
       await mcpClient.connect(transport)
     }

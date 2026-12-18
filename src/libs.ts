@@ -287,6 +287,4 @@ export const generateMcpToolsForModel = (
 }
 
 export const defaultModelTypeGetter = (model: ModelType<any>) => model.getName()
-export const defaultModelTypeParser = (modelType: string) => {
-  return parseModelName(modelType)
-}
+export const defaultModelTypeParser = parseModelName
