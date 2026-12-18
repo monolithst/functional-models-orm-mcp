@@ -1,4 +1,4 @@
-import { HttpClient, HttpMethod, OAuth2Config } from './types'
+import { HttpClient, HttpMethod, OAuth2Config } from './types.js'
 
 const TOKEN_EXPIRY_BUFFER_MS = 60000
 const MS_PER_SECOND = 1000

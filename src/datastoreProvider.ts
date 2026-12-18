@@ -13,18 +13,18 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { v4 as uuidv4 } from 'uuid'
 import axios from 'axios'
-import { createOAuth2Manager } from './oauth2'
+import { createOAuth2Manager } from './oauth2.js'
 import {
   McpToolMeta,
   DatastoreProviderConfig,
   ModelOperation,
   HttpConnection,
   CliConnection,
-} from './types'
+} from './types.js'
 import {
   defaultModelTypeGetter,
   generateMcpToolForModelOperation,
-} from './libs'
+} from './libs.js'
 
 const createTransport = async (
   connection: HttpConnection | CliConnection,

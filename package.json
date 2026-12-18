@@ -1,7 +1,8 @@
 {
   "name": "functional-models-orm-mcp",
-  "version": "3.7.2",
+  "version": "3.8.0",
   "description": "A functional-models-orm datastore provider that uses the @modelcontextprotocol/sdk. Great for using models on a frontend.",
+  "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
   "scripts": {

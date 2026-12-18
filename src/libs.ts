@@ -1,6 +1,6 @@
 import { ModelType } from 'functional-models'
 import { parseModelName } from 'functional-models/lib'
-import { McpToolMeta, OpenAPISchema, ModelOperation } from './types'
+import { McpToolMeta, OpenAPISchema, ModelOperation } from './types.js'
 
 export const getOrmSearchSchema = (): OpenAPISchema => {
   return {

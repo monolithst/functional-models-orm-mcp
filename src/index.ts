@@ -1,6 +1,6 @@
-import datastoreProvider from './datastoreProvider'
+import datastoreProvider from './datastoreProvider.js'
 
-export * from './types'
-export * from './libs'
+export * from './types.js'
+export * from './libs.js'
 
 export { datastoreProvider }
